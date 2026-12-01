@@ -20,9 +20,10 @@ import 'notifications_screen.dart';
 import '../../sales/bloc/sales_history_bloc.dart';
 import '../../sales/bloc/sales_history_event.dart';
 import '../../sales/bloc/sales_history_state.dart';
-import '../../products/bloc/products_bloc.dart';
-import '../../products/bloc/products_event.dart';
-import '../../products/bloc/products_state.dart';
+import '../../reorder/bloc/reorder_bloc.dart';
+import '../../reorder/bloc/reorder_event.dart';
+import '../../reorder/bloc/reorder_state.dart';
+import '../../reorder/view/reorder_suggestions_screen.dart';
 import '../../product_requests/bloc/product_requests_bloc.dart';
 import '../../product_requests/bloc/product_requests_event.dart';
 import '../../product_requests/bloc/product_requests_state.dart';
@@ -94,7 +95,11 @@ class DashboardScreen extends StatelessWidget {
         BlocProvider(create: (_) => UnreadSummaryBloc()..add(const UnreadSummarySubscriptionRequested())),
         BlocProvider(create: (_) => ServiceBloc()..add(const ServiceSubscriptionRequested())),
         BlocProvider(create: (_) => CurrentUserBloc()..add(const CurrentUserRequested())),
-        BlocProvider(create: (_) => ProductsBloc()..add(const ProductsSubscriptionRequested())),
+        BlocProvider(
+          create: (_) => ReorderBloc()
+            ..add(const ReorderSubscriptionRequested())
+            ..add(const ReorderSalesSubscriptionRequested()),
+        ),
         BlocProvider(create: (_) => ProductRequestsBloc()..add(const ProductRequestsSubscriptionRequested())),
       ],
       child: Scaffold(
@@ -469,18 +474,29 @@ String _greetingPrefix() {
 /// here by comparing each sale's createdAt to the device's current
 /// date). Repairs Active / Low Stock are still static — no Service/
 /// Products live-count wiring exists yet for those.
+// Pushes the Reorder Suggestions page, re-providing this screen's
+// ReorderBloc instance -- Navigator.push's route sits outside this
+// screen's own BlocProvider in the widget tree, same reason
+// _openNotifications needs BlocProvider.value for UnreadSummaryBloc.
+void _openReorderSuggestions(BuildContext context) {
+  final bloc = context.read<ReorderBloc>();
+  Navigator.of(context).push(MaterialPageRoute(
+    builder: (_) => BlocProvider.value(
+      value: bloc,
+      child: const ReorderSuggestionsScreen(),
+    ),
+  ));
+}
+
 class _StatGrid extends StatelessWidget {
   final AppPalette palette;
 
   const _StatGrid({required this.palette});
 
-  /// A product at or below this stock count counts as "low stock" for
-  /// the Dashboard card below -- a simple, fixed, easy-to-explain
-  /// number rather than a per-product reorder point (which the data
-  /// model doesn't have), same "pick a plain constant, flag it as
-  /// adjustable" approach CustomersState.vipOrderThreshold already
-  /// uses for its own VIP cutoff.
-  static const int lowStockThreshold = 5;
+  // The "low stock" cutoff used to be a plain fixed constant here --
+  // it's now ReorderState.staticLowStockThreshold (same value, 5),
+  // used only as the fallback for a product with no recent sales to
+  // compute a real sell-through-speed runway from. See ReorderBloc.
 
   @override
   Widget build(BuildContext context) {
@@ -548,19 +564,34 @@ class _StatGrid extends StatelessWidget {
               repairsTrend = 'In the queue';
             }
 
-            return BlocBuilder<ProductsBloc, ProductsState>(
-              builder: (context, productsState) {
-                // "Low Stock" -- live as of 2026-10-06. Counts every
-                // product at or below lowStockThreshold units, out of
-                // stock (0) included. Same honest-fallback idea as the
-                // other 3 cards: no reorder needed shows a calm message
-                // instead of a scary-looking static "3 items".
-                final lowStockCount = productsState.products.where((p) => p.stockQty <= lowStockThreshold).length;
+            return BlocBuilder<ReorderBloc, ReorderState>(
+              builder: (context, reorderState) {
+                // "Low Stock" -- live as of 2026-10-06, made smart
+                // (sell-through-speed based, not just a fixed stock
+                // count) as part of the Smart Low-Stock Alert AI
+                // feature, 2026-12-01 -- see ReorderBloc/ReorderState.
+                // Same honest-fallback idea as the other 3 cards: no
+                // reorder needed shows a calm message instead of a
+                // scary-looking static "3 items".
+                final suggestions = reorderState.suggestions;
+                final lowStockCount = suggestions.length;
                 final lowStockOk = lowStockCount == 0;
+                final mostUrgent = suggestions.isEmpty ? null : suggestions.first;
+                final String lowStockTrend;
+                if (lowStockOk) {
+                  lowStockTrend = 'All stocked up';
+                } else if (mostUrgent != null && mostUrgent.daysRemaining != null) {
+                  final days = mostUrgent.daysRemaining!.round();
+                  lowStockTrend = days <= 0
+                      ? '${mostUrgent.product.name} is out'
+                      : '${mostUrgent.product.name} in ${days}d';
+                } else {
+                  lowStockTrend = 'Tap for details';
+                }
 
                 if ((state.isLoading && state.sales.isEmpty) ||
                     (serviceState.isLoading && serviceState.jobs.isEmpty) ||
-                    (productsState.isLoading && productsState.products.isEmpty)) {
+                    (reorderState.isLoading && reorderState.products.isEmpty)) {
                   return const ShimmerStatGrid();
                 }
 
@@ -604,15 +635,18 @@ class _StatGrid extends StatelessWidget {
                       trend: repairsTrend,
                       trendColor: palette.textSecondary,
                     ),
-                    _StatCard(
-                      label: 'Low Stock',
-                      value: lowStockOk ? '0 items' : '$lowStockCount item${lowStockCount == 1 ? '' : 's'}',
-                      labelColor: lowStockOk ? palette.textSecondary : AppColors.warningText,
-                      valueColor: lowStockOk ? palette.textPrimary : AppColors.warningText,
-                      background: lowStockOk ? palette.card : AppColors.warningBg,
-                      border: lowStockOk ? palette.border : null,
-                      trend: lowStockOk ? 'All stocked up' : 'Needs reorder',
-                      trendColor: lowStockOk ? palette.textSecondary : AppColors.warningText,
+                    GestureDetector(
+                      onTap: () => _openReorderSuggestions(context),
+                      child: _StatCard(
+                        label: 'Low Stock',
+                        value: lowStockOk ? '0 items' : '$lowStockCount item${lowStockCount == 1 ? '' : 's'}',
+                        labelColor: lowStockOk ? palette.textSecondary : AppColors.warningText,
+                        valueColor: lowStockOk ? palette.textPrimary : AppColors.warningText,
+                        background: lowStockOk ? palette.card : AppColors.warningBg,
+                        border: lowStockOk ? palette.border : null,
+                        trend: lowStockTrend,
+                        trendColor: lowStockOk ? palette.textSecondary : AppColors.warningText,
+                      ),
                     ),
                   ],
                 );

@@ -120,6 +120,19 @@ class ProductRepository {
     return _products.doc(id).delete();
   }
 
+  /// Adds [delta] to a product's current stock count in one atomic
+  /// Firestore write (`FieldValue.increment`, not a read-then-write) --
+  /// safe even if the product's stock is changing elsewhere at the same
+  /// moment (another sale going through, another device restocking the
+  /// same product). Used by the invoice-scan "auto stock entry" flow
+  /// (2026-12-01) when a scanned line matches a product that already
+  /// exists, so a restock just adds to whatever stock is really there
+  /// right now rather than overwriting it with a stale number read
+  /// earlier in that screen's own session.
+  Future<void> incrementStock(String id, int delta) {
+    return _products.doc(id).update({'stockQty': FieldValue.increment(delta)});
+  }
+
   /// The one and only place that writes `Product.tracksUniqueUnits` --
   /// called from the Barcode Labels screen whenever the owner actually
   /// flips the "Unique code per sticker" toggle for a product, so it's

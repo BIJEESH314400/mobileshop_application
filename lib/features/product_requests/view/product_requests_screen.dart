@@ -7,6 +7,8 @@ import '../../../core/models/product_request.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/utils/app_logger.dart';
+import '../../../core/widgets/pagination_footer.dart';
+import '../../../core/widgets/shimmer_loading.dart';
 import '../bloc/product_requests_bloc.dart';
 import '../bloc/product_requests_event.dart';
 import '../bloc/product_requests_state.dart';
@@ -36,8 +38,39 @@ class ProductRequestsScreen extends StatelessWidget {
   }
 }
 
-class _ProductRequestsView extends StatelessWidget {
+class _ProductRequestsView extends StatefulWidget {
   const _ProductRequestsView();
+
+  @override
+  State<_ProductRequestsView> createState() => _ProductRequestsViewState();
+}
+
+class _ProductRequestsViewState extends State<_ProductRequestsView> {
+  // Mobile-style infinite scroll (2026-12-01) -- starts at 5 items,
+  // reveals 5 more each time the user scrolls near the bottom. See
+  // core/widgets/pagination_footer.dart's doc comment for the pattern.
+  final ScrollController _scrollController = ScrollController();
+  int _visibleCount = 5;
+  int _lastTotal = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (_visibleCount >= _lastTotal) return;
+    final pos = _scrollController.position;
+    if (pos.pixels < pos.maxScrollExtent - 300) return;
+    setState(() => _visibleCount += 5);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   Future<void> _call(BuildContext context, String phone) async {
     try {
@@ -94,7 +127,7 @@ class _ProductRequestsView extends StatelessWidget {
               child: BlocBuilder<ProductRequestsBloc, ProductRequestsState>(
                 builder: (context, state) {
                   if (state.isLoading && state.requests.isEmpty) {
-                    return const Center(child: CircularProgressIndicator(strokeWidth: 2.4));
+                    return const ShimmerListSkeleton(padding: EdgeInsets.fromLTRB(20, 14, 20, 20));
                   }
                   if (state.errorMessage != null && state.requests.isEmpty) {
                     return Center(child: Text(state.errorMessage!, style: TextStyle(color: p.textSecondary)));
@@ -111,12 +144,15 @@ class _ProductRequestsView extends StatelessWidget {
                       ),
                     );
                   }
+                  _lastTotal = state.requests.length;
+                  final paged = visibleItems(state.requests, _visibleCount);
                   return ListView.separated(
+                    controller: _scrollController,
                     padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-                    itemCount: state.requests.length,
+                    itemCount: paged.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 10),
                     itemBuilder: (context, index) {
-                      final request = state.requests[index];
+                      final request = paged[index];
                       return _RequestCard(
                         palette: p,
                         request: request,

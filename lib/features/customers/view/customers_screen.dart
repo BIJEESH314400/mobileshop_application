@@ -9,6 +9,7 @@ import '../../../core/routes/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/utils/app_logger.dart';
+import '../../../core/widgets/pagination_footer.dart';
 import '../../../core/widgets/shimmer_loading.dart';
 import '../bloc/customers_bloc.dart';
 import '../bloc/customers_event.dart';
@@ -48,9 +49,30 @@ class _CustomersView extends StatefulWidget {
 class _CustomersViewState extends State<_CustomersView> {
   final _searchController = TextEditingController();
 
+  // Mobile-style infinite scroll (2026-12-01) -- starts at 5 items,
+  // reveals 5 more each time the user scrolls near the bottom. See
+  // core/widgets/pagination_footer.dart's doc comment for the pattern.
+  final ScrollController _scrollController = ScrollController();
+  int _visibleCount = 5;
+  int _lastTotal = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (_visibleCount >= _lastTotal) return;
+    final pos = _scrollController.position;
+    if (pos.pixels < pos.maxScrollExtent - 300) return;
+    setState(() => _visibleCount += 5);
+  }
+
   @override
   void dispose() {
     _searchController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -185,12 +207,15 @@ class _CustomersViewState extends State<_CustomersView> {
                       ),
                     );
                   }
+                  _lastTotal = customers.length;
+                  final paged = visibleItems(customers, _visibleCount);
                   return ListView.separated(
+                    controller: _scrollController,
                     padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-                    itemCount: customers.length,
+                    itemCount: paged.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 10),
                     itemBuilder: (context, index) {
-                      final customer = customers[index];
+                      final customer = paged[index];
                       return _CustomerRow(
                         palette: p,
                         customer: customer,

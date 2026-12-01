@@ -15,6 +15,22 @@ import '../theme/app_palette.dart';
 ///
 /// Colors come from AppPalette so the sweep looks right in both light
 /// and dark theme, same as everywhere else in the app.
+///
+/// 2026-12-01 fix: the sweep now wraps only the placeholder *shapes*
+/// (the icon square, the text bars, the trailing badge) -- not the
+/// whole card's own background/border. Wrapping the whole card used
+/// to sweep the border and flat card background too, so there was
+/// no static "frame" to tell a placeholder shape apart from the card
+/// around it -- it read as one undifferentiated blob rather than the
+/// clear icon/text skeleton shapes every other app's loading screens
+/// show (user feedback: "shimmer effect not good... outline here not
+/// good"). Now each card's chrome (background + rounded border) is a
+/// normal static widget, and only the shapes inside it animate --
+/// the same layering a real skeleton screen uses. This means
+/// ShimmerListRow/ShimmerStatTile each wrap their own inner content
+/// in ShimmerWrap directly; ShimmerListSkeleton/ShimmerStatGrid/
+/// ShimmerStatRow no longer add an extra outer ShimmerWrap of their
+/// own (each row/tile already sweeps on its own).
 
 /// One flat placeholder rectangle -- the basic building block every
 /// skeleton shape below is made of.
@@ -40,9 +56,10 @@ class ShimmerBox extends StatelessWidget {
   }
 }
 
-/// Wraps any skeleton shape in the actual shimmer sweep animation.
-/// Every skeleton widget below already includes this -- only needed
-/// directly when composing a custom skeleton layout (see Reports'
+/// Wraps a skeleton shape (or group of shapes) in the actual shimmer
+/// sweep animation. ShimmerListRow and ShimmerStatTile each wrap their
+/// own inner content in this directly -- only needed again directly
+/// when composing a one-off custom skeleton layout (see Reports'
 /// loading branch for an example).
 class ShimmerWrap extends StatelessWidget {
   final Widget child;
@@ -77,23 +94,25 @@ class ShimmerListRow extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: p.border),
       ),
-      child: Row(
-        children: [
-          const ShimmerBox(width: 44, height: 44, borderRadius: BorderRadius.all(Radius.circular(12))),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: const [
-                ShimmerBox(width: double.infinity, height: 13),
-                SizedBox(height: 8),
-                ShimmerBox(width: 120, height: 11),
-              ],
+      child: ShimmerWrap(
+        child: Row(
+          children: [
+            const ShimmerBox(width: 44, height: 44, borderRadius: BorderRadius.all(Radius.circular(12))),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: const [
+                  ShimmerBox(width: double.infinity, height: 13),
+                  SizedBox(height: 8),
+                  ShimmerBox(width: 120, height: 11),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: 12),
-          const ShimmerBox(width: 54, height: 22, borderRadius: BorderRadius.all(Radius.circular(999))),
-        ],
+            const SizedBox(width: 12),
+            const ShimmerBox(width: 54, height: 22, borderRadius: BorderRadius.all(Radius.circular(999))),
+          ],
+        ),
       ),
     );
   }
@@ -114,14 +133,15 @@ class ShimmerListSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ShimmerWrap(
-      child: ListView.separated(
-        padding: padding,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: count,
-        separatorBuilder: (_, __) => const SizedBox(height: 10),
-        itemBuilder: (_, __) => const ShimmerListRow(),
-      ),
+    // No outer ShimmerWrap here -- each ShimmerListRow now sweeps on
+    // its own, scoped to its inner shapes only. See the doc comment
+    // at the top of this file.
+    return ListView.separated(
+      padding: padding,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: count,
+      separatorBuilder: (_, __) => const SizedBox(height: 10),
+      itemBuilder: (_, __) => const ShimmerListRow(),
     );
   }
 }
@@ -144,14 +164,16 @@ class ShimmerStatTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: p.border),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: const [
-          ShimmerBox(width: 70, height: 11),
-          ShimmerBox(width: 90, height: 19),
-          ShimmerBox(width: 110, height: 10),
-        ],
+      child: ShimmerWrap(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: const [
+            ShimmerBox(width: 70, height: 11),
+            ShimmerBox(width: 90, height: 19),
+            ShimmerBox(width: 110, height: 10),
+          ],
+        ),
       ),
     );
   }
@@ -165,16 +187,15 @@ class ShimmerStatGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ShimmerWrap(
-      child: GridView.count(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        crossAxisCount: 2,
-        mainAxisSpacing: 12,
-        crossAxisSpacing: 12,
-        childAspectRatio: 1.5,
-        children: const [ShimmerStatTile(), ShimmerStatTile(), ShimmerStatTile(), ShimmerStatTile()],
-      ),
+    // Each ShimmerStatTile sweeps on its own now -- see that class.
+    return GridView.count(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      crossAxisCount: 2,
+      mainAxisSpacing: 12,
+      crossAxisSpacing: 12,
+      childAspectRatio: 1.5,
+      children: const [ShimmerStatTile(), ShimmerStatTile(), ShimmerStatTile(), ShimmerStatTile()],
     );
   }
 }
@@ -187,15 +208,14 @@ class ShimmerStatRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ShimmerWrap(
-      child: Row(
-        children: [
-          for (var i = 0; i < count; i++) ...[
-            if (i > 0) const SizedBox(width: 10),
-            const Expanded(child: ShimmerStatTile(height: 76)),
-          ],
+    // Each ShimmerStatTile sweeps on its own now -- see that class.
+    return Row(
+      children: [
+        for (var i = 0; i < count; i++) ...[
+          if (i > 0) const SizedBox(width: 10),
+          const Expanded(child: ShimmerStatTile(height: 76)),
         ],
-      ),
+      ],
     );
   }
 }

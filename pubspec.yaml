@@ -31,6 +31,8 @@ dependencies:
   speech_to_text: ^7.0.0
   dio: ^5.9.2
   permission_handler: ^11.3.1
+  image_picker: ^1.1.2
+  google_mlkit_text_recognition: ^0.13.1
 
 dev_dependencies:
   flutter_test:
@@ -54,4 +56,44 @@ flutter:
         - asset: assets/fonts/Manrope-Variable.ttf
           weight: 700
         - asset: assets/fonts/Manrope-Variable.ttf
+          weight: 800
+    # Added 2026-11-20 for Profile > Font Style -- official, free,
+    # OFL-licensed variable fonts from Google Fonts, bundled the same
+    # way Manrope above already is (one file per family, every weight
+    # pointing at it) so none of them ever need an internet connection.
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Variable.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-Variable.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-Variable.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Variable.ttf
+          weight: 700
+        - asset: assets/fonts/Inter-Variable.ttf
+          weight: 800
+    - family: DM Sans
+      fonts:
+        - asset: assets/fonts/DMSans-Variable.ttf
+          weight: 400
+        - asset: assets/fonts/DMSans-Variable.ttf
+          weight: 500
+        - asset: assets/fonts/DMSans-Variable.ttf
+          weight: 600
+        - asset: assets/fonts/DMSans-Variable.ttf
+          weight: 700
+        - asset: assets/fonts/DMSans-Variable.ttf
+          weight: 800
+    - family: Outfit
+      fonts:
+        - asset: assets/fonts/Outfit-Variable.ttf
+          weight: 400
+        - asset: assets/fonts/Outfit-Variable.ttf
+          weight: 500
+        - asset: assets/fonts/Outfit-Variable.ttf
+          weight: 600
+        - asset: assets/fonts/Outfit-Variable.ttf
+          weight: 700
+        - asset: assets/fonts/Outfit-Variable.ttf
           weight: 800

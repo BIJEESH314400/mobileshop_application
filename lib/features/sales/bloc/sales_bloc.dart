@@ -152,7 +152,20 @@ class SalesBloc extends Bloc<SalesEvent, SalesState> {
           availableStock: product.stockQty,
           barcode: product.barcode,
           tracksUniqueUnits: product.tracksUniqueUnits,
-          slots: const [CartUnitSlot()],
+          // A bulk product (tracksUniqueUnits == false, e.g. a book or
+          // a bunch of flowers -- every unit shares one printed
+          // barcode) has nothing to verify by scanning: the barcode is
+          // already sitting on the product record, and there's no
+          // "which specific physical unit" question the way there is
+          // for a unique-tracked product. So the very first slot
+          // starts pre-verified with that already-known barcode
+          // instead of Pending -- added 2026-11-25 after the first
+          // slot was the one case this had been missed for;
+          // _nextSlotFor already carries a verified bulk barcode
+          // forward onto every slot added after this one.
+          slots: (!product.tracksUniqueUnits && product.barcode.isNotEmpty)
+              ? [CartUnitSlot(barcode: product.barcode)]
+              : const [CartUnitSlot()],
         ),
       ],
       isSuccess: false,

@@ -19,6 +19,7 @@ import '../../../core/theme/app_palette.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/services/bluetooth_printer_service.dart';
 import '../../../core/services/printer_prefs.dart';
+import '../../../core/widgets/pagination_footer.dart';
 import '../../../core/widgets/pdf_preview_screen.dart';
 import '../../../core/widgets/shimmer_loading.dart';
 import 'customer_picker_sheet.dart';
@@ -366,6 +367,23 @@ class _SalesHistoryViewState extends State<_SalesHistoryView> {
   DateTimeRange? _dateRange;
   Timer? _tickTimer;
 
+  // Mobile-style infinite scroll (2026-12-01) -- starts at 5 sales,
+  // reveals 5 more each time the user scrolls near the bottom. Applied
+  // to the filtered (search/date-range) sale list *before* the
+  // Today/Yesterday/Older grouping below, so what's visible always
+  // groups cleanly under whichever date labels those sales fall on.
+  // See core/widgets/pagination_footer.dart's doc comment.
+  final ScrollController _scrollController = ScrollController();
+  int _visibleCount = 5;
+  int _lastTotal = 0;
+
+  void _onScroll() {
+    if (_visibleCount >= _lastTotal) return;
+    final pos = _scrollController.position;
+    if (pos.pixels < pos.maxScrollExtent - 300) return;
+    setState(() => _visibleCount += 5);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -374,12 +392,14 @@ class _SalesHistoryViewState extends State<_SalesHistoryView> {
     _tickTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) setState(() {});
     });
+    _scrollController.addListener(_onScroll);
   }
 
   @override
   void dispose() {
     _tickTimer?.cancel();
     _searchCtrl.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -516,7 +536,9 @@ class _SalesHistoryViewState extends State<_SalesHistoryView> {
 
     final trend = _computeTrend(state.sales);
     final filtered = _filtered(state.sales);
-    final groups = _grouped(filtered);
+    _lastTotal = filtered.length;
+    final paged = visibleItems(filtered, _visibleCount);
+    final groups = _grouped(paged);
 
     final children = <Widget>[
       IntrinsicHeight(
@@ -575,6 +597,7 @@ class _SalesHistoryViewState extends State<_SalesHistoryView> {
     }
 
     return ListView(
+      controller: _scrollController,
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
       children: children,
     );

@@ -7,6 +7,8 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/widgets/app_bottom_nav.dart';
 import '../../../core/widgets/exit_confirm_dialog.dart';
+import '../../../core/widgets/pagination_footer.dart';
+import '../../../core/widgets/shimmer_loading.dart';
 import '../bloc/service_bloc.dart';
 import '../bloc/service_event.dart';
 import '../bloc/service_state.dart';
@@ -40,6 +42,32 @@ class _ServiceView extends StatefulWidget {
 
 class _ServiceViewState extends State<_ServiceView> {
   String _tab = 'all'; // 'all' | 'pending' | 'inProgress' | 'ready'
+
+  // Mobile-style infinite scroll (2026-12-01) -- starts at 5 items,
+  // reveals 5 more each time the user scrolls near the bottom. See
+  // core/widgets/pagination_footer.dart's doc comment for the pattern.
+  final ScrollController _scrollController = ScrollController();
+  int _visibleCount = 5;
+  int _lastTotal = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (_visibleCount >= _lastTotal) return;
+    final pos = _scrollController.position;
+    if (pos.pixels < pos.maxScrollExtent - 300) return;
+    setState(() => _visibleCount += 5);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   static const Map<String, ServiceJobStatus?> _tabStatus = {
     'all': null,
@@ -148,7 +176,7 @@ class _ServiceViewState extends State<_ServiceView> {
               child: BlocBuilder<ServiceBloc, ServiceState>(
                 builder: (context, state) {
                   if (state.isLoading && state.jobs.isEmpty) {
-                    return const Center(child: CircularProgressIndicator(strokeWidth: 2.4));
+                    return const ShimmerListSkeleton(padding: EdgeInsets.fromLTRB(20, 6, 20, 100));
                   }
                   if (state.errorMessage != null && state.jobs.isEmpty) {
                     return Center(child: Text(state.errorMessage!, style: TextStyle(color: p.textSecondary)));
@@ -166,14 +194,17 @@ class _ServiceViewState extends State<_ServiceView> {
                       ),
                     );
                   }
+                  _lastTotal = jobs.length;
+                  final paged = visibleItems(jobs, _visibleCount);
                   return ListView.separated(
+                    controller: _scrollController,
                     padding: const EdgeInsets.fromLTRB(20, 6, 20, 20),
-                    itemCount: jobs.length,
+                    itemCount: paged.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 10),
                     itemBuilder: (context, i) => _JobCard(
                       palette: p,
-                      job: jobs[i],
-                      onTap: () => showServiceJobDetailSheet(context, jobs[i]),
+                      job: paged[i],
+                      onTap: () => showServiceJobDetailSheet(context, paged[i]),
                     ),
                   );
                 },

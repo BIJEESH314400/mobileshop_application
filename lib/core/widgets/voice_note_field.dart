@@ -225,10 +225,28 @@ class _VoiceNoteFieldBodyState extends State<VoiceNoteFieldBody> with SingleTick
   final Stopwatch _stopwatch = Stopwatch();
   Timer? _ticker;
 
-  late final AnimationController _dotPulse = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 650),
-  )..repeat(reverse: true);
+  // Crash fix (2026-12-01): this used to be a lazily-initialized
+  // `late final ... = AnimationController(...)` field -- Dart only
+  // runs a `late` initializer the first time something actually reads
+  // the field. Since nothing touched `_dotPulse` until the first
+  // AnimatedBuilder build (line ~575) or `dispose()` (just below),
+  // a widget instance that got disposed before ever building a frame
+  // (e.g. swapped out again the instant it was inserted) hit
+  // `dispose()` first -- which tried to *construct* a brand-new
+  // AnimationController (vsync: this) while the element was already
+  // being unmounted, crashing with "looking up a deactivated
+  // widget's ancestor". Creating it eagerly in initState() guarantees
+  // it's built while the widget is still definitely active.
+  late final AnimationController _dotPulse;
+
+  @override
+  void initState() {
+    super.initState();
+    _dotPulse = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 650),
+    )..repeat(reverse: true);
+  }
 
   @override
   void dispose() {

@@ -9,6 +9,8 @@ import '../../../core/theme/app_palette.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/widgets/confirm_delete_dialog.dart';
 import '../../../core/widgets/owner_only_gate.dart';
+import '../../../core/widgets/pagination_footer.dart';
+import '../../../core/widgets/shimmer_loading.dart';
 import '../bloc/staff_bloc.dart';
 import '../bloc/staff_event.dart';
 import '../bloc/staff_state.dart';
@@ -32,8 +34,39 @@ class StaffManagementScreen extends StatelessWidget {
   }
 }
 
-class _StaffManagementView extends StatelessWidget {
+class _StaffManagementView extends StatefulWidget {
   const _StaffManagementView();
+
+  @override
+  State<_StaffManagementView> createState() => _StaffManagementViewState();
+}
+
+class _StaffManagementViewState extends State<_StaffManagementView> {
+  // Mobile-style infinite scroll (2026-12-01) -- starts at 5 items,
+  // reveals 5 more each time the user scrolls near the bottom. See
+  // core/widgets/pagination_footer.dart's doc comment for the pattern.
+  final ScrollController _scrollController = ScrollController();
+  int _visibleCount = 5;
+  int _lastTotal = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (_visibleCount >= _lastTotal) return;
+    final pos = _scrollController.position;
+    if (pos.pixels < pos.maxScrollExtent - 300) return;
+    setState(() => _visibleCount += 5);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -69,7 +102,7 @@ class _StaffManagementView extends StatelessWidget {
               child: BlocBuilder<StaffBloc, StaffState>(
                 builder: (context, state) {
                   if (state.isLoading && state.employees.isEmpty) {
-                    return const Center(child: CircularProgressIndicator());
+                    return const ShimmerListSkeleton(padding: EdgeInsets.fromLTRB(20, 16, 20, 16));
                   }
                   if (state.errorMessage != null && state.employees.isEmpty) {
                     return Center(
@@ -88,14 +121,17 @@ class _StaffManagementView extends StatelessWidget {
                       ),
                     );
                   }
+                  _lastTotal = state.employees.length;
+                  final paged = visibleItems(state.employees, _visibleCount);
                   return ListView.separated(
+                    controller: _scrollController,
                     padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-                    itemCount: state.employees.length,
+                    itemCount: paged.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 10),
                     itemBuilder: (context, index) => _EmployeeRow(
-                      employee: state.employees[index],
+                      employee: paged[index],
                       palette: p,
-                      onTap: () => _showEmployeeDetailSheet(context, state.employees[index]),
+                      onTap: () => _showEmployeeDetailSheet(context, paged[index]),
                     ),
                   );
                 },
