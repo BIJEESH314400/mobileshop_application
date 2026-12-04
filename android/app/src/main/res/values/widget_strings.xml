@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_title">4B Mobiles</string>
+    <string name="widget_description">Quick actions: add product, sales, service jobs, reports</string>
+    <string name="widget_add_product">+ Add Product</string>
+    <string name="widget_sales">Sales</string>
+    <string name="widget_service">Service Jobs</string>
+    <string name="widget_reports">Reports</string>
+</resources>

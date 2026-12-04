@@ -25,6 +25,24 @@ class SplashBloc extends Bloc<SplashEvent, AuthStatus> {
   /// it does not strand a legitimate, still-active employee on the
   /// splash screen. Added 2026-10-06 alongside the employee
   /// delete/remove feature -- see EmployeeRepository.setDisabled.
+  /// Firebase Auth restores a saved session asynchronously on a cold start.
+  /// Reading currentUser the instant the app opens can still see null, which
+  /// sent a signed-in owner to the login screen. This waits for the first
+  /// auth state (with a short timeout) before deciding. Added 2026-12-04.
+  Future<User?> _restoredUser() async {
+    final current = FirebaseAuth.instance.currentUser;
+    if (current != null) return current;
+    try {
+      return await FirebaseAuth.instance
+          .authStateChanges()
+          .first
+          .timeout(const Duration(seconds: 3), onTimeout: () => null);
+    } catch (e, st) {
+      AppLogger.error('SplashBloc._restoredUser', e, st);
+      return FirebaseAuth.instance.currentUser;
+    }
+  }
+
   Future<bool> _isDisabledEmployee(String uid) async {
     try {
       final doc = await _db.collection('employees').doc(uid).get();
@@ -58,7 +76,7 @@ class SplashBloc extends Bloc<SplashEvent, AuthStatus> {
     // itself (that's the whole point of the SDK) -- `currentUser` being
     // non-null here IS "is someone still logged in", no separate stored
     // token/session check needed.
-    final user = FirebaseAuth.instance.currentUser;
+    final user = await _restoredUser();
     if (user == null) {
       await minDisplay;
       emit(AuthStatus.unauthenticated);

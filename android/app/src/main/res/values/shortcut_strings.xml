@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_add_product">Add Product</string>
+    <string name="shortcut_sales">Sales</string>
+    <string name="shortcut_reports">Reports</string>
+</resources>

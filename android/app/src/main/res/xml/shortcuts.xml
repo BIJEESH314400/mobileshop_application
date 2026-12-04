@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Launcher app shortcuts: long-pressing the 4B Mobiles icon shows this list.
+  Each entry has its own small icon (drawable/ic_shortcut_*.xml) and opens
+  the app straight to that screen through MainActivity's "route" extra.
+  AppShortcutService holds the route until the user is signed in.
+-->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="add_product"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_add_product"
+        android:shortcutShortLabel="@string/shortcut_add_product"
+        android:shortcutLongLabel="@string/shortcut_add_product">
+        <intent
+            android:action="com.fourbmobiles.app.OPEN_ROUTE"
+            android:targetPackage="com.fourbmobiles.app"
+            android:targetClass="com.fourbmobiles.app.MainActivity">
+            <extra android:name="route" android:value="/add-product" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="sales"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_sales"
+        android:shortcutShortLabel="@string/shortcut_sales"
+        android:shortcutLongLabel="@string/shortcut_sales">
+        <intent
+            android:action="com.fourbmobiles.app.OPEN_ROUTE"
+            android:targetPackage="com.fourbmobiles.app"
+            android:targetClass="com.fourbmobiles.app.MainActivity">
+            <extra android:name="route" android:value="/sales" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="reports"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_reports"
+        android:shortcutShortLabel="@string/shortcut_reports"
+        android:shortcutLongLabel="@string/shortcut_reports">
+        <intent
+            android:action="com.fourbmobiles.app.OPEN_ROUTE"
+            android:targetPackage="com.fourbmobiles.app"
+            android:targetClass="com.fourbmobiles.app.MainActivity">
+            <extra android:name="route" android:value="/reports" />
+        </intent>
+    </shortcut>
+</shortcuts>

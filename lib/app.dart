@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'core/routes/app_routes.dart';
 import 'core/routes/root_navigator_key.dart';
+import 'core/services/app_shortcut_service.dart';
 import 'core/services/chat_notification_watcher.dart';
 import 'core/services/idle_lock_gate.dart';
 import 'core/theme/app_font.dart';
@@ -52,6 +53,7 @@ class MobileShopApp extends StatelessWidget {
                 themeMode: themeState.mode,
                 initialRoute: AppRoutes.splash,
                 routes: AppRoutes.routes,
+                navigatorObservers: [AppShortcutService.navigatorObserver],
               );
             },
           ),

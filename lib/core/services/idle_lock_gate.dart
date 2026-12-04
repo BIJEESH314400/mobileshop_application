@@ -49,6 +49,19 @@ class IdleLockGate extends StatefulWidget {
   static const idleTimeout = Duration(minutes: 5);
   static const _prefsKey = 'lastActivityAtMillis';
 
+  /// Asked by AppShortcutService before it opens a shortcut route. Uses the
+  /// live in-memory last-activity time, the same source as the resume check.
+  /// (The saved copy is written at most every 10s, so it can be a little old.)
+  static Future<bool> isLockDue() async {
+    final state = _IdleLockGateState._current;
+    if (state == null) return wasIdleTooLong();
+    return state._isLockDue();
+  }
+
+  /// Counts a shortcut open as real activity, so the idle timer starts
+  /// from now instead of firing a PIN lock over the page just opened.
+  static void noteActivity() => _IdleLockGateState._current?._onUserActivity();
+
   /// Read on a true cold start (SplashBloc) -- if the saved timestamp
   /// is already older than [idleTimeout], the idle budget was blown
   /// while this process wasn't even running (backgrounded, then killed
@@ -75,6 +88,7 @@ class IdleLockGate extends StatefulWidget {
 }
 
 class _IdleLockGateState extends State<IdleLockGate> with WidgetsBindingObserver {
+  static _IdleLockGateState? _current;
   final _pinRepository = PinRepository();
   StreamSubscription<User?>? _authSub;
   Timer? _idleTimer;
@@ -89,6 +103,7 @@ class _IdleLockGateState extends State<IdleLockGate> with WidgetsBindingObserver
   @override
   void initState() {
     super.initState();
+    _current = this;
     WidgetsBinding.instance.addObserver(this);
     _authSub = FirebaseAuth.instance.authStateChanges().listen(_onAuthChanged);
   }
@@ -127,6 +142,23 @@ class _IdleLockGateState extends State<IdleLockGate> with WidgetsBindingObserver
     // to protect -- initState can't start it directly since this
     // Firestore read hasn't resolved yet at that point.
     if (mounted) _restartIdleTimer();
+  }
+
+  /// True when a PIN lock is showing, about to show, or the idle budget is
+  /// spent for an account that has a PIN. A failed PIN check counts as
+  /// locked, so nothing opens over a possible lock.
+  Future<bool> _isLockDue() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return false;
+    if (_locked || _unlockScreenShowing) return true;
+    try {
+      _hasPinForCurrentUser = await _pinRepository.hasPin(user.uid);
+    } catch (e, st) {
+      AppLogger.error('IdleLockGate._isLockDue (hasPin)', e, st);
+      return true;
+    }
+    if (!_hasPinForCurrentUser) return false;
+    return DateTime.now().difference(_lastActivityAt) >= IdleLockGate.idleTimeout;
   }
 
   /// Fires on every real tap anywhere in the app (see the root
@@ -233,6 +265,7 @@ class _IdleLockGateState extends State<IdleLockGate> with WidgetsBindingObserver
 
   @override
   void dispose() {
+    if (_current == this) _current = null;
     WidgetsBinding.instance.removeObserver(this);
     _authSub?.cancel();
     _idleTimer?.cancel();

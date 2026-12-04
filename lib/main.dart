@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'app.dart';
+import 'core/services/app_shortcut_service.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_font.dart';
 import 'features/theme/bloc/theme_bloc.dart';
@@ -61,6 +62,10 @@ void main() {
     // before correcting itself to whatever was actually picked.
     final initialFont = await ThemeBloc.loadSavedFont();
     AppFonts.current = initialFont;
+
+    // Launcher app shortcuts (2026-12-04): read the route that launched
+    // the app, if any. It's only pushed once the user is signed in.
+    await AppShortcutService.init();
 
     runApp(MobileShopApp(
       initialThemeMode: initialThemeMode,
